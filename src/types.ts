@@ -66,3 +66,37 @@ export interface FacilityHealth {
   error?: string;
   checkedAt: string;
 }
+
+export interface CallListRecord {
+  hospcode: string;
+  facilityName: string;
+  hn: string;
+  cid: string;
+  maskedCid: string;
+  fullname: string;
+  age: number;
+  gender: string;
+  addrpart: string;
+  moo: string;
+  tel: string;
+  passed: boolean;
+  statusLabel: string;
+  detail: string;
+  serviceDate: string;
+}
+
+export interface CallListResponse {
+  indicatorId: string;
+  indicatorNo: number;
+  indicatorName: string;
+  targetLabel: string;
+  fiscalYear: number;
+  hospcode: string;
+  status: 'unserved' | 'served' | 'all';
+  total: number;
+  passedTotal: number;
+  pendingTotal: number;
+  page: number;
+  limit: number;
+  list: CallListRecord[];
+}

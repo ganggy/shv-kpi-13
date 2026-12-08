@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { checkAllFacilitiesHealth, FACILITIES } from './facilities.js';
 import { ShvEngine } from './shvEngine.js';
+import { ShvCallListService } from './shvCallList.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +60,60 @@ app.get('/api/shv/export-excel', async (req, res) => {
   } catch (err: any) {
     console.error('[GET /api/shv/export-excel error]:', err);
     res.status(500).send(err?.message || 'Export failed');
+  }
+});
+
+app.get('/api/shv/call-list', async (req, res) => {
+  try {
+    const indicatorId = String(req.query.indicatorId || '');
+    if (!indicatorId) {
+      return res.status(400).json({ success: false, error: 'indicatorId is required' });
+    }
+    const fyThai = Number(req.query.fy || 2569);
+    const hospcode = String(req.query.hospcode || 'ALL');
+    const status = (String(req.query.status || 'unserved') as 'unserved' | 'served' | 'all');
+    const search = String(req.query.search || '');
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 50);
+
+    const data = await ShvCallListService.getCallList({
+      indicatorId,
+      fyThai,
+      hospcode,
+      status,
+      search,
+      page,
+      limit,
+    });
+    res.json({ success: true, data });
+  } catch (err: any) {
+    console.error('[GET /api/shv/call-list error]:', err);
+    res.status(500).json({ success: false, error: err?.message || 'Failed to fetch call list' });
+  }
+});
+
+app.get('/api/shv/call-list/export', async (req, res) => {
+  try {
+    const indicatorId = String(req.query.indicatorId || '');
+    if (!indicatorId) {
+      return res.status(400).send('indicatorId is required');
+    }
+    const fyThai = Number(req.query.fy || 2569);
+    const hospcode = String(req.query.hospcode || 'ALL');
+    const status = (String(req.query.status || 'unserved') as 'unserved' | 'served' | 'all');
+
+    const { buffer, filename } = await ShvCallListService.exportCallListExcel({
+      indicatorId,
+      fyThai,
+      hospcode,
+      status,
+    });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    res.send(buffer);
+  } catch (err: any) {
+    console.error('[GET /api/shv/call-list/export error]:', err);
+    res.status(500).send(err?.message || 'Export call list failed');
   }
 });
 

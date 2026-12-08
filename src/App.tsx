@@ -8,14 +8,17 @@ import {
   Download,
   Info,
   LayoutGrid,
+  Phone,
   RefreshCw,
+  Search,
   Server,
   Target,
+  Users,
   Wifi,
   WifiOff,
   XCircle,
 } from 'lucide-react';
-import { FacilityHealth, IndicatorMetric, ShvDashboardResponse } from './types';
+import { CallListResponse, FacilityHealth, IndicatorMetric, ShvDashboardResponse } from './types';
 
 const ICON_MAP: Record<string, string> = {
   child_dev: '👧🧒',
@@ -82,13 +85,64 @@ function DonutChart({ percent, passed, total }: { percent: number; passed: numbe
 export default function App() {
   const [fy, setFy] = useState<number>(2569);
   const [selectedHospcode, setSelectedHospcode] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<'overview' | 'matrix' | 'network'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'matrix' | 'calllist' | 'network'>('overview');
   const [data, setData] = useState<ShvDashboardResponse | null>(null);
   const [healthList, setHealthList] = useState<FacilityHealth[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingHealth, setLoadingHealth] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [selectedFormula, setSelectedFormula] = useState<IndicatorMetric | null>(null);
+
+  // Call List states
+  const [callIndicatorId, setCallIndicatorId] = useState<string>('child_dev_0_5');
+  const [callHospcode, setCallHospcode] = useState<string>('ALL');
+  const [callStatus, setCallStatus] = useState<'unserved' | 'served' | 'all'>('unserved');
+  const [callSearch, setCallSearch] = useState<string>('');
+  const [callSearchInput, setCallSearchInput] = useState<string>('');
+  const [callPage, setCallPage] = useState<number>(1);
+  const [callData, setCallData] = useState<CallListResponse | null>(null);
+  const [loadingCallList, setLoadingCallList] = useState<boolean>(false);
+
+  const openCallList = (indicatorId: string, hospcode = selectedHospcode) => {
+    setCallIndicatorId(indicatorId);
+    setCallHospcode(hospcode);
+    setCallStatus('unserved');
+    setCallSearch('');
+    setCallSearchInput('');
+    setCallPage(1);
+    setActiveTab('calllist');
+  };
+
+  const loadCallList = async (
+    indId = callIndicatorId,
+    targetFy = fy,
+    hosp = callHospcode,
+    st = callStatus,
+    q = callSearch,
+    pg = callPage
+  ) => {
+    setLoadingCallList(true);
+    try {
+      const qs = new URLSearchParams({
+        indicatorId: indId,
+        fy: String(targetFy),
+        hospcode: hosp,
+        status: st,
+        search: q,
+        page: String(pg),
+        limit: '50',
+      });
+      const res = await fetch(`/api/shv/call-list?${qs.toString()}`);
+      const json = await res.json();
+      if (json.success) {
+        setCallData(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to load call list:', err);
+    } finally {
+      setLoadingCallList(false);
+    }
+  };
 
   const loadDashboard = async (targetFy = fy, hospcode = selectedHospcode, refresh = false) => {
     setLoading(true);
@@ -132,6 +186,12 @@ export default function App() {
       loadHealth();
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'calllist') {
+      loadCallList(callIndicatorId, fy, callHospcode, callStatus, callSearch, callPage);
+    }
+  }, [activeTab, callIndicatorId, fy, callHospcode, callStatus, callSearch, callPage]);
 
   const currentFacilityName =
     selectedHospcode === 'ALL'
@@ -259,6 +319,13 @@ export default function App() {
           <span>ตารางเปรียบเทียบ 6 หน่วยบริการ (Matrix)</span>
         </button>
         <button
+          className={`tab-btn ${activeTab === 'calllist' ? 'active' : ''}`}
+          onClick={() => setActiveTab('calllist')}
+        >
+          <Users size={16} />
+          <span>บัญชีรายชื่อรายบุคคล (Call List)</span>
+        </button>
+        <button
           className={`tab-btn ${activeTab === 'network' ? 'active' : ''}`}
           onClick={() => setActiveTab('network')}
         >
@@ -374,9 +441,10 @@ export default function App() {
                     <th style={{ textAlign: 'left', minWidth: 280 }}>ชื่อตัวชี้วัด</th>
                     <th style={{ width: 92 }}>ร้อยละเป้าหมาย</th>
                     <th style={{ width: 115 }}>ผลงาน / เป้า</th>
-                    <th style={{ width: 100 }}>ร้อยละผลงาน</th>
-                    <th style={{ width: 105 }}>หน่วยที่ผ่าน/6</th>
-                    <th style={{ width: 110 }}>ผลการประเมิน</th>
+                    <th style={{ width: 96 }}>ร้อยละผลงาน</th>
+                    <th style={{ width: 95 }}>หน่วยผ่าน/6</th>
+                    <th style={{ width: 105 }}>ผลการประเมิน</th>
+                    <th style={{ width: 96 }}>รายชื่อคนไข้</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -391,7 +459,11 @@ export default function App() {
                             {ICON_MAP[m.iconKey] || '📌'}
                           </span>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.35 }}>
+                            <div
+                              onClick={() => openCallList(m.id, selectedHospcode)}
+                              style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.35, cursor: 'pointer' }}
+                              title="คลิกเพื่อดูรายชื่อคนไข้รายบุคคล"
+                            >
                               {m.name}
                             </div>
                           </div>
@@ -435,6 +507,28 @@ export default function App() {
                             <XCircle size={14} /> ไม่ผ่าน
                           </span>
                         )}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          onClick={() => openCallList(m.id, selectedHospcode)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.28rem',
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            border: '1px solid #bfdbfe',
+                            borderRadius: '8px',
+                            padding: '0.28rem 0.6rem',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                          }}
+                        >
+                          <Users size={13} />
+                          <span>รายชื่อ</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -645,8 +739,9 @@ export default function App() {
                           <td
                             key={f.hospcode}
                             className={fm.passed ? 'cell-pass' : 'cell-fail'}
-                            style={{ textAlign: 'center' }}
-                            title={`${f.shortName}: ${fm.numerator.toLocaleString()} / ${fm.denominator.toLocaleString()} ${fm.unit}`}
+                            onClick={() => openCallList(ind.id, f.hospcode)}
+                            style={{ textAlign: 'center', cursor: 'pointer' }}
+                            title={`คลิกดูรายชื่อคนไข้ — ${f.shortName}: ${fm.numerator.toLocaleString()} / ${fm.denominator.toLocaleString()} ${fm.unit}`}
                           >
                             <div style={{ fontSize: '0.9rem' }}>{fm.percent.toFixed(1)}%</div>
                             <div style={{ fontSize: '0.68rem', fontWeight: 500, opacity: 0.85 }}>
@@ -662,8 +757,324 @@ export default function App() {
             </div>
           </div>
         </div>
+      ) : data && activeTab === 'calllist' ? (
+        /* TAB 3: PATIENT CALL LIST */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Filter & Action Card */}
+          <div className="card" style={{ padding: '1.15rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0b3d91', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <Users size={20} /> บัญชีรายชื่อคนไข้รายบุคคล (SHV Call List)
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                  ดึงรายชื่อตรงจากฐาน HOSxP และ รพ.สต. เครือข่าย พร้อมบ้านเลขที่ หมู่ที่ เบอร์โทร เพื่อลงพื้นที่ติดตาม
+                </p>
+              </div>
+              <a
+                href={`/api/shv/call-list/export?indicatorId=${encodeURIComponent(callIndicatorId)}&fy=${fy}&hospcode=${encodeURIComponent(callHospcode)}&status=${callStatus}`}
+                className="btn btn-success"
+                style={{ textDecoration: 'none' }}
+              >
+                <Download size={15} />
+                <span>ดาวน์โหลด Excel (.xlsx) เพื่อลงพื้นที่</span>
+              </a>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem', alignItems: 'end' }}>
+              {/* Indicator Selector */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.28rem' }}>
+                  เลือกตัวชี้วัด (1–13):
+                </label>
+                <select
+                  value={callIndicatorId}
+                  onChange={(e) => {
+                    setCallIndicatorId(e.target.value);
+                    setCallPage(1);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '9px',
+                    border: '1.5px solid #cbd5e1',
+                    fontFamily: 'inherit',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    background: '#f8fafc',
+                  }}
+                >
+                  {data.indicators.map((ind) => (
+                    <option key={ind.id} value={ind.id}>
+                      {ind.no}. {ind.shortName} (เป้า {ind.targetLabel})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Facility Selector */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.28rem' }}>
+                  หน่วยบริการ / รพ.สต.:
+                </label>
+                <select
+                  value={callHospcode}
+                  onChange={(e) => {
+                    setCallHospcode(e.target.value);
+                    setCallPage(1);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '9px',
+                    border: '1.5px solid #cbd5e1',
+                    fontFamily: 'inherit',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    background: '#f8fafc',
+                  }}
+                >
+                  <option value="ALL">ทั้งหมดใน CUP โคกศรีสุพรรณ (6 หน่วยบริการ)</option>
+                  {data.facilities.map((f) => (
+                    <option key={f.hospcode} value={f.hospcode}>
+                      [{f.hospcode}] {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Status Tabs */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.28rem' }}>
+                  สถานะผลการประเมิน:
+                </label>
+                <div style={{ display: 'flex', background: '#f1f5f9', padding: '0.22rem', borderRadius: '9px', border: '1px solid #e2e8f0' }}>
+                  <button
+                    onClick={() => {
+                      setCallStatus('unserved');
+                      setCallPage(1);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '0.38rem 0.5rem',
+                      borderRadius: '7px',
+                      border: 'none',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: callStatus === 'unserved' ? '#dc2626' : 'transparent',
+                      color: callStatus === 'unserved' ? 'white' : '#64748b',
+                    }}
+                  >
+                    ติดตาม ({callData?.pendingTotal.toLocaleString() ?? '-'})
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCallStatus('served');
+                      setCallPage(1);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '0.38rem 0.5rem',
+                      borderRadius: '7px',
+                      border: 'none',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: callStatus === 'served' ? '#16a34a' : 'transparent',
+                      color: callStatus === 'served' ? 'white' : '#64748b',
+                    }}
+                  >
+                    ผ่านแล้ว ({callData?.passedTotal.toLocaleString() ?? '-'})
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCallStatus('all');
+                      setCallPage(1);
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '0.38rem 0.5rem',
+                      borderRadius: '7px',
+                      border: 'none',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: callStatus === 'all' ? '#1d4ed8' : 'transparent',
+                      color: callStatus === 'all' ? 'white' : '#64748b',
+                    }}
+                  >
+                    ทั้งหมด
+                  </button>
+                </div>
+              </div>
+
+              {/* Search */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.28rem' }}>
+                  ค้นหาชื่อ / HN / เลขบัตร / บ้านเลขที่:
+                </label>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setCallSearch(callSearchInput);
+                    setCallPage(1);
+                  }}
+                  style={{ display: 'flex', gap: '0.35rem' }}
+                >
+                  <input
+                    type="text"
+                    value={callSearchInput}
+                    onChange={(e) => setCallSearchInput(e.target.value)}
+                    placeholder="พิมพ์ชื่อ, HN, บ้านเลขที่..."
+                    style={{
+                      flex: 1,
+                      padding: '0.48rem 0.7rem',
+                      borderRadius: '9px',
+                      border: '1.5px solid #cbd5e1',
+                      fontFamily: 'inherit',
+                      fontSize: '0.84rem',
+                    }}
+                  />
+                  <button type="submit" className="btn btn-primary" style={{ padding: '0.48rem 0.75rem' }}>
+                    <Search size={15} />
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          {/* Patient Table Card */}
+          <div className="card">
+            <div
+              style={{
+                padding: '0.85rem 1.1rem',
+                background: '#f8fafc',
+                borderBottom: '1px solid #e2e8f0',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>
+                  รายชื่อในระบบ ({callData?.total.toLocaleString() ?? 0} รายการ)
+                </div>
+                {callData && (
+                  <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                    ตัวชี้วัดที่ {callData.indicatorNo}: {callData.indicatorName} • หน้า {callData.page} / {Math.max(1, Math.ceil(callData.total / callData.limit))}
+                  </div>
+                )}
+              </div>
+
+              {callData && callData.total > callData.limit && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <button
+                    className="btn"
+                    style={{ background: '#e2e8f0', color: '#334155' }}
+                    disabled={callPage <= 1 || loadingCallList}
+                    onClick={() => setCallPage((p) => Math.max(1, p - 1))}
+                  >
+                    ก่อนหน้า
+                  </button>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569' }}>
+                    หน้า {callPage} / {Math.ceil(callData.total / callData.limit)}
+                  </span>
+                  <button
+                    className="btn"
+                    style={{ background: '#e2e8f0', color: '#334155' }}
+                    disabled={callPage >= Math.ceil(callData.total / callData.limit) || loadingCallList}
+                    onClick={() => setCallPage((p) => p + 1)}
+                  >
+                    ถัดไป
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {loadingCallList ? (
+              <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                <RefreshCw size={28} className="spin" style={{ color: '#1d4ed8', marginBottom: '0.5rem' }} />
+                <div>กำลังดึงรายชื่อรายบุคคลจากฐานข้อมูลหน่วยบริการ...</div>
+              </div>
+            ) : !callData || callData.list.length === 0 ? (
+              <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#94a3b8' }}>
+                ไม่พบรายชื่อตามเงื่อนไขที่เลือก
+              </div>
+            ) : (
+              <div className="shv-table-wrap">
+                <table className="shv-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 50 }}>ลำดับ</th>
+                      <th style={{ textAlign: 'left' }}>หน่วยบริการ</th>
+                      <th>HN</th>
+                      <th>เลขบัตร ปชช.</th>
+                      <th style={{ textAlign: 'left', minWidth: 180 }}>ชื่อ - นามสกุล</th>
+                      <th>อายุ / เพศ</th>
+                      <th>บ้านเลขที่</th>
+                      <th>หมู่ที่</th>
+                      <th>เบอร์โทรศัพท์</th>
+                      <th>สถานะ</th>
+                      <th style={{ textAlign: 'left' }}>รายละเอียด / วันที่ล่าสุด</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {callData.list.map((pt, idx) => (
+                      <tr key={`${pt.hospcode}-${pt.hn}-${idx}`}>
+                        <td style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.78rem' }}>
+                          {(callData.page - 1) * callData.limit + idx + 1}
+                        </td>
+                        <td style={{ fontWeight: 600, color: '#1e40af', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                          {pt.facilityName}
+                        </td>
+                        <td style={{ textAlign: 'center', fontWeight: 700, color: '#0284c7' }}>{pt.hn}</td>
+                        <td style={{ textAlign: 'center', fontFamily: 'monospace', fontSize: '0.8rem', color: '#475569' }}>
+                          {pt.maskedCid}
+                        </td>
+                        <td style={{ fontWeight: 600, color: '#0f172a' }}>{pt.fullname}</td>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          {pt.age} ปี ({pt.gender})
+                        </td>
+                        <td style={{ textAlign: 'center', fontWeight: 600, color: '#334155' }}>{pt.addrpart}</td>
+                        <td style={{ textAlign: 'center', color: '#475569', whiteSpace: 'nowrap' }}>{pt.moo}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          {pt.tel !== '-' ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem', color: '#0284c7', fontWeight: 600, fontSize: '0.82rem' }}>
+                              <Phone size={13} /> {pt.tel}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#cbd5e1' }}>-</span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {pt.passed ? (
+                            <span className="badge-pass" style={{ fontSize: '0.72rem', minWidth: 72 }}>ผ่านแล้ว</span>
+                          ) : (
+                            <span className="badge-fail" style={{ fontSize: '0.72rem', minWidth: 72 }}>ติดตาม</span>
+                          )}
+                        </td>
+                        <td style={{ fontSize: '0.8rem', color: '#475569' }}>
+                          <div>{pt.detail}</div>
+                          {pt.serviceDate && pt.serviceDate !== '-' && (
+                            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>วันที่: {pt.serviceDate}</div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
-        /* TAB 3: NETWORK DB STATUS */
+        /* TAB 4: NETWORK DB STATUS */
         <div className="card" style={{ padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div>
