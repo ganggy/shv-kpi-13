@@ -1,0 +1,33 @@
+{
+  "name": "shv-kpi-13",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ระบบติดตามผลการดำเนินงาน 13 ตัวชี้วัดสุขภาพ จังหวัดสกลนคร (SHV 1-69) เชื่อมโยงข้อมูล HOSxP รพ.โคกศรีสุพรรณ และ รพ.สต. เครือข่าย 6 หน่วยบริการ",
+  "scripts": {
+    "dev": "vite",
+    "server": "node --import tsx server/index.ts",
+    "build": "tsc && vite build",
+    "start": "node --import tsx server/index.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "lucide-react": "^0.460.0",
+    "mysql2": "^3.11.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.21"
+  }
+}
