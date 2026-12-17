@@ -93,7 +93,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'NCD',
     iconKey: 'dm_screen',
-    formulaDesc: 'ประชากรอายุ ≥ 35 ปี (Non-DM) ที่ได้รับการคัดกรองเบาหวาน (person_ncd_screen / Z131) ÷ ประชากรอายุ ≥ 35 ปี (Non-DM) × 100',
+    formulaDesc: 'ประชากรอายุ ≥ 35 ปี (Non-DM) ที่ได้รับการคัดกรองเบาหวาน (person_dmht_screen_summary / person_ncd_screen / Z131) ÷ ประชากรอายุ ≥ 35 ปี (Non-DM) × 100',
     unit: 'คน',
   },
   {
@@ -165,7 +165,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '10',
     category: 'SERVICE',
     iconKey: 'telemed',
-    formulaDesc: 'จำนวนครั้งผู้ป่วยนอกที่รับบริการ Telemedicine (Z718, Z719, U99 / ovstist=17 / telemedicine_list) ÷ ผู้ป่วยนอกทั้งหมด × 100',
+    formulaDesc: 'จำนวนครั้งผู้ป่วยนอกที่รับบริการ Telemedicine (ovstist=17 / icode=3010908 TELMED ในฐาน รพ.แม่ข่าย 11101 แยกตาม hospsub) ÷ ผู้ป่วยนอก รพ.สต. ทั้งหมด × 100',
     unit: 'ครั้ง',
   },
 ];

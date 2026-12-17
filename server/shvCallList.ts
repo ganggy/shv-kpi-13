@@ -72,9 +72,119 @@ async function queryFacilityCallList(
   fac: FacilityConfig,
   indicatorId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  fyThai: number
 ): Promise<CallListRecord[]> {
   const pool = getFacilityPool(fac.hospcode);
+
+  // Special handling for Indicator #13 (pcu_telemedicine):
+  // Real Telemedicine is recorded in 11101 (hos) tagged by o.hospsub
+  if (indicatorId === 'pcu_telemedicine') {
+    try {
+      const hospPool = getFacilityPool('11101');
+      const [teleRows]: any = await hospPool.query(
+        `SELECT
+          o.hn,
+          COALESCE(pt.cid, '') AS cid,
+          CONCAT(COALESCE(pt.pname,''), COALESCE(pt.fname,''), ' ', COALESCE(pt.lname,'')) AS fullname,
+          TIMESTAMPDIFF(YEAR, pt.birthday, MAX(o.vstdate)) AS age,
+          pt.sex,
+          COALESCE(NULLIF(pt.addrpart,''), '-') AS addrpart,
+          COALESCE(NULLIF(pt.moopart,''), '-') AS moo,
+          COALESCE(NULLIF(pt.hometel,''), '-') AS tel,
+          1 AS is_passed,
+          DATE_FORMAT(MAX(o.vstdate), '%Y-%m-%d') AS svc_date,
+          COUNT(DISTINCT o.vn) AS tele_cnt
+        FROM ovst o
+        JOIN patient pt ON pt.hn = o.hn
+        LEFT JOIN opitemrece oi ON oi.vn = o.vn AND oi.icode = '3010908'
+        LEFT JOIN telemedicine_list tl ON tl.vn = o.vn
+        WHERE o.vstdate BETWEEN ? AND ?
+          AND COALESCE(NULLIF(TRIM(o.hospsub), ''), '11101') = ?
+          AND (o.ovstist = '17' OR oi.icode IS NOT NULL OR tl.vn IS NOT NULL)
+        GROUP BY o.hn
+        ORDER BY MAX(o.vstdate) DESC
+        LIMIT 2000`,
+        [startDate, endDate, fac.hospcode]
+      );
+
+      const servedCids = new Set<string>();
+      const servedRecords: CallListRecord[] = (teleRows || []).map((r: any) => {
+        const cid = String(r.cid || '').trim();
+        if (cid) servedCids.add(cid);
+        const mooRaw = String(r.moo || '-').trim();
+        return {
+          hospcode: fac.hospcode,
+          facilityName: fac.shortName,
+          hn: String(r.hn || '-'),
+          cid,
+          maskedCid: maskCid(cid),
+          fullname: String(r.fullname || '-').trim(),
+          age: Number(r.age || 0),
+          gender: formatGender(r.sex),
+          addrpart: String(r.addrpart || '-').trim() || '-',
+          moo: mooRaw && mooRaw !== '-' ? `หมู่ ${mooRaw}` : '-',
+          tel: String(r.tel || '-').trim() || '-',
+          passed: true,
+          statusLabel: 'ผ่านเกณฑ์ / รับบริการแล้ว',
+          detail: `ได้รับบริการ Telemedicine ${Number(r.tele_cnt || 1)} ครั้ง`,
+          serviceDate: String(r.svc_date || '-'),
+        };
+      });
+
+      const [opdRows]: any = await pool.query(
+        `SELECT
+          o.hn,
+          COALESCE(pt.cid, '') AS cid,
+          CONCAT(COALESCE(pt.pname,''), COALESCE(pt.fname,''), ' ', COALESCE(pt.lname,'')) AS fullname,
+          TIMESTAMPDIFF(YEAR, pt.birthday, MAX(o.vstdate)) AS age,
+          pt.sex,
+          COALESCE(NULLIF(pt.addrpart,''), '-') AS addrpart,
+          COALESCE(NULLIF(pt.moopart,''), '-') AS moo,
+          COALESCE(NULLIF(pt.hometel,''), '-') AS tel,
+          DATE_FORMAT(MAX(o.vstdate), '%Y-%m-%d') AS svc_date
+        FROM ovst o
+        JOIN patient pt ON pt.hn = o.hn
+        WHERE o.vstdate BETWEEN ? AND ?
+        GROUP BY o.hn
+        ORDER BY MAX(o.vstdate) DESC
+        LIMIT 2000`,
+        [startDate, endDate]
+      );
+
+      const unservedRecords: CallListRecord[] = (opdRows || [])
+        .filter((r: any) => {
+          const cid = String(r.cid || '').trim();
+          return !cid || !servedCids.has(cid);
+        })
+        .map((r: any) => {
+          const cid = String(r.cid || '').trim();
+          const mooRaw = String(r.moo || '-').trim();
+          return {
+            hospcode: fac.hospcode,
+            facilityName: fac.shortName,
+            hn: String(r.hn || '-'),
+            cid,
+            maskedCid: maskCid(cid),
+            fullname: String(r.fullname || '-').trim(),
+            age: Number(r.age || 0),
+            gender: formatGender(r.sex),
+            addrpart: String(r.addrpart || '-').trim() || '-',
+            moo: mooRaw && mooRaw !== '-' ? `หมู่ ${mooRaw}` : '-',
+            tel: String(r.tel || '-').trim() || '-',
+            passed: false,
+            statusLabel: 'ยังไม่ผ่านเกณฑ์ (ติดตาม)',
+            detail: 'รับบริการ OPD ปกติ (ยังไม่เคย Telemed)',
+            serviceDate: String(r.svc_date || '-'),
+          };
+        });
+
+      return [...servedRecords, ...unservedRecords];
+    } catch (err: any) {
+      console.error(`[CallList Error ${fac.hospcode} pcu_telemedicine]:`, err?.message);
+      return [];
+    }
+  }
 
   let sql = '';
   let params: any[] = [];
@@ -304,10 +414,12 @@ async function queryFacilityCallList(
           COALESCE(NULLIF(v.village_moo,''), NULLIF(pt.moopart,''), '-') AS moo,
           COALESCE(NULLIF(p.mobile_phone,''), NULLIF(p.hometel,''), NULLIF(pt.hometel,''), '-') AS tel,
           CASE WHEN (
-            EXISTS (SELECT 1 FROM person_ncd pn JOIN person_ncd_screen pns ON pns.person_ncd_id=pn.person_ncd_id WHERE pn.person_id=p.person_id AND pns.person_ncd_screen_date BETWEEN ? AND ?)
+            EXISTS (SELECT 1 FROM person_dmht_screen_summary dmht WHERE dmht.person_id=p.person_id AND dmht.bdg_year=? AND dmht.person_dm_screen_status_id IN (1,2,3))
+            OR EXISTS (SELECT 1 FROM person_ncd pn JOIN person_ncd_screen pns ON pns.person_ncd_id=pn.person_ncd_id WHERE pn.person_id=p.person_id AND pns.person_ncd_screen_date BETWEEN ? AND ?)
             OR EXISTS (SELECT 1 FROM ovst o JOIN ovstdiag od ON od.vn=o.vn WHERE o.hn=p.patient_hn AND o.vstdate BETWEEN ? AND ? AND od.icd10='Z131')
           ) THEN 1 ELSE 0 END AS is_passed,
           COALESCE(
+            (SELECT DATE_FORMAT(MAX(dmht.last_screen_datetime), '%Y-%m-%d') FROM person_dmht_screen_summary dmht WHERE dmht.person_id=p.person_id AND dmht.bdg_year=? AND dmht.person_dm_screen_status_id IN (1,2,3)),
             (SELECT DATE_FORMAT(MAX(pns.person_ncd_screen_date), '%Y-%m-%d') FROM person_ncd pn JOIN person_ncd_screen pns ON pns.person_ncd_id=pn.person_ncd_id WHERE pn.person_id=p.person_id AND pns.person_ncd_screen_date BETWEEN ? AND ?),
             (SELECT DATE_FORMAT(MAX(o.vstdate), '%Y-%m-%d') FROM ovst o JOIN ovstdiag od ON od.vn=o.vn WHERE o.hn=p.patient_hn AND o.vstdate BETWEEN ? AND ? AND od.icd10='Z131'),
             ''
@@ -326,7 +438,7 @@ async function queryFacilityCallList(
         ORDER BY CAST(COALESCE(v.village_moo, '0') AS UNSIGNED), h.address
         LIMIT 3500
       `;
-      params = [endDate, startDate, endDate, startDate, endDate, startDate, endDate, startDate, endDate, endDate];
+      params = [endDate, fyThai, startDate, endDate, startDate, endDate, fyThai, startDate, endDate, startDate, endDate, endDate];
       break;
 
     case 'dm_controlled':
@@ -616,7 +728,7 @@ export class ShvCallListService {
         : FACILITIES;
 
     const batches = await Promise.all(
-      targetFacilities.map((fac) => queryFacilityCallList(fac, indicatorId, startDate, endDate))
+      targetFacilities.map((fac) => queryFacilityCallList(fac, indicatorId, startDate, endDate, fyThai))
     );
     const merged = batches.flat();
 

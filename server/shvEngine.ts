@@ -109,10 +109,40 @@ async function safePairNumbers(
   }
 }
 
+async function fetchHospitalTelemedByHospsub(
+  startDate: string,
+  endDate: string
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  try {
+    const pool = getFacilityPool('11101');
+    const [rows]: any = await pool.query(
+      `SELECT
+        COALESCE(NULLIF(TRIM(o.hospsub), ''), '11101') AS hospsub,
+        COUNT(DISTINCT o.vn) AS cnt
+      FROM ovst o
+      LEFT JOIN opitemrece oi ON oi.vn = o.vn AND oi.icode = '3010908'
+      LEFT JOIN telemedicine_list tl ON tl.vn = o.vn
+      WHERE o.vstdate BETWEEN ? AND ?
+        AND (o.ovstist = '17' OR oi.icode IS NOT NULL OR tl.vn IS NOT NULL)
+      GROUP BY COALESCE(NULLIF(TRIM(o.hospsub), ''), '11101')`,
+      [startDate, endDate]
+    );
+    for (const r of rows || []) {
+      const code = String(r.hospsub || '').trim();
+      if (code) result.set(code, Number(r.cnt || 0));
+    }
+  } catch (err: any) {
+    console.error('[SHV Engine] Error querying 11101 telemed by hospsub:', err?.message);
+  }
+  return result;
+}
+
 async function computeFacilityIndicators(
   fac: FacilityConfig,
   startDate: string,
-  endDate: string
+  endDate: string,
+  fyThai: number
 ): Promise<{
   hospcode: string;
   online: boolean;
@@ -273,6 +303,11 @@ async function computeFacilityIndicators(
         `SELECT
           COUNT(DISTINCT CASE
             WHEN EXISTS (
+              SELECT 1 FROM person_dmht_screen_summary dmht
+              WHERE dmht.person_id = p.person_id
+                AND dmht.bdg_year = ?
+                AND dmht.person_dm_screen_status_id IN (1, 2, 3)
+            ) OR EXISTS (
               SELECT 1 FROM person_ncd pn
               JOIN person_ncd_screen pns ON pns.person_ncd_id = pn.person_ncd_id
               WHERE pn.person_id = p.person_id AND pns.person_ncd_screen_date BETWEEN ? AND ?
@@ -289,7 +324,7 @@ async function computeFacilityIndicators(
           AND p.birthdate IS NOT NULL
           AND TIMESTAMPDIFF(YEAR, p.birthdate, ?) >= 35
           AND (p.patient_hn IS NULL OR p.patient_hn NOT IN (SELECT hn FROM clinicmember WHERE clinic = '001'))`,
-        [startDate, endDate, startDate, endDate, endDate]
+        [fyThai, startDate, endDate, startDate, endDate, endDate]
       ),
 
       // 8. ผู้ป่วยโรคเบาหวานควบคุมระดับน้ำตาลในเลือดได้ดี (HbA1c < 7% หรือ FBS 70-130)
@@ -370,15 +405,14 @@ async function computeFacilityIndicators(
         [startDate, endDate]
       ),
 
-      // 13 base: จำนวนครั้ง Telemedicine ในหน่วยบริการ
+      // 13 base: จำนวนครั้ง Telemedicine ที่บันทึกในหน่วยบริการเอง (ไม่นับ Z718/Z719 ซึ่งเป็นคัดกรองผู้สูงอายุ)
       safeSingleNumber(
         pool,
         `SELECT COUNT(DISTINCT o.vn) AS cnt
         FROM ovst o
-        LEFT JOIN ovstdiag od ON od.vn = o.vn AND od.icd10 IN ('Z718','Z719','U99')
         LEFT JOIN telemedicine_list tl ON tl.vn = o.vn
         WHERE o.vstdate BETWEEN ? AND ?
-          AND (o.ovstist = '17' OR od.icd10 IS NOT NULL OR tl.vn IS NOT NULL)`,
+          AND (o.ovstist = '17' OR tl.vn IS NOT NULL)`,
         [startDate, endDate]
       ),
     ]);
@@ -430,9 +464,10 @@ export class ShvEngine {
     const t0 = Date.now();
     console.log(`⚡ [SHV Engine] Querying 6 facilities for FY ${fyThai} (${startDate} .. ${endDate})...`);
 
-    const rawResults = await Promise.all(
-      FACILITIES.map((fac) => computeFacilityIndicators(fac, startDate, endDate))
-    );
+    const [rawResults, telemedByHospsub] = await Promise.all([
+      Promise.all(FACILITIES.map((fac) => computeFacilityIndicators(fac, startDate, endDate, fyThai))),
+      fetchHospitalTelemedByHospsub(startDate, endDate),
+    ]);
 
     // Compute total OPD visits for Hospital (11101) and all PCUs
     const hospitalRes = rawResults.find((r) => r.hospcode === '11101');
@@ -460,6 +495,17 @@ export class ShvEngine {
             num = totalPcuOpd;
             den = totalPcuOpd + hospitalOpd;
           }
+        }
+
+        // Special formula for Indicator #13: Telemedicine recorded in 11101 by hospsub (+ any native PCU telemed)
+        if (def.id === 'pcu_telemedicine') {
+          const fromHospital = telemedByHospsub.get(fac.hospcode) || 0;
+          if (fac.type === 'PCU') {
+            num = (res.raw[def.id]?.num || 0) + fromHospital;
+          } else {
+            num = fromHospital;
+          }
+          den = res.opdVisits;
         }
 
         const percent = den > 0 ? round2((num / den) * 100) : 0;
