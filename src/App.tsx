@@ -440,9 +440,9 @@ export default function App() {
                     <th style={{ width: 52 }}>ลำดับ</th>
                     <th style={{ textAlign: 'left', minWidth: 280 }}>ชื่อตัวชี้วัด</th>
                     <th style={{ width: 92 }}>ร้อยละเป้าหมาย</th>
-                    <th style={{ width: 115 }}>ผลงาน / เป้า</th>
+                    <th style={{ width: 135 }}>ผลงาน / เป้า</th>
                     <th style={{ width: 96 }}>ร้อยละผลงาน</th>
-                    <th style={{ width: 95 }}>หน่วยผ่าน/6</th>
+                    <th style={{ width: 105 }}>{selectedHospcode === 'ALL' ? 'หน่วยผ่าน/6' : 'ผ่านระดับ CUP'}</th>
                     <th style={{ width: 105 }}>ผลการประเมิน</th>
                     <th style={{ width: 96 }}>รายชื่อคนไข้</th>
                   </tr>
@@ -465,6 +465,42 @@ export default function App() {
                               title="คลิกเพื่อดูรายชื่อคนไข้รายบุคคล"
                             >
                               {m.name}
+                              {m.no === 12 && selectedHospcode === '11101' && (
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    marginLeft: '0.4rem',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 600,
+                                    color: '#1e40af',
+                                    background: '#eff6ff',
+                                    border: '1px solid #bfdbfe',
+                                    borderRadius: '999px',
+                                    padding: '0.05rem 0.45rem',
+                                    verticalAlign: 'middle',
+                                  }}
+                                >
+                                  ภาพรวม CUP
+                                </span>
+                              )}
+                              {m.no === 13 && selectedHospcode === 'ALL' && (
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    marginLeft: '0.4rem',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 600,
+                                    color: '#0f766e',
+                                    background: '#f0fdfa',
+                                    border: '1px solid #99f6e4',
+                                    borderRadius: '999px',
+                                    padding: '0.05rem 0.45rem',
+                                    verticalAlign: 'middle',
+                                  }}
+                                >
+                                  เฉพาะ 5 รพ.สต.
+                                </span>
+                              )}
                             </div>
                           </div>
                           <button
@@ -485,8 +521,9 @@ export default function App() {
                       <td style={{ textAlign: 'center', fontWeight: 700, color: '#1e293b' }}>
                         {m.targetLabel}
                       </td>
-                      <td style={{ textAlign: 'center', fontSize: '0.78rem', color: '#475569' }}>
-                        <strong>{m.numerator.toLocaleString()}</strong> / {m.denominator.toLocaleString()}
+                      <td style={{ textAlign: 'center', fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap' }}>
+                        <strong>{m.numerator.toLocaleString()}</strong> / {m.denominator.toLocaleString()}{' '}
+                        <span style={{ fontSize: '0.7rem', color: '#64748b' }}>{m.unit}</span>
                       </td>
                       <td
                         className={m.passed ? 'cell-pass' : 'cell-fail'}
@@ -745,7 +782,7 @@ export default function App() {
                           >
                             <div style={{ fontSize: '0.9rem' }}>{fm.percent.toFixed(1)}%</div>
                             <div style={{ fontSize: '0.68rem', fontWeight: 500, opacity: 0.85 }}>
-                              ({fm.numerator.toLocaleString()}/{fm.denominator.toLocaleString()})
+                              ({fm.numerator.toLocaleString()}/{fm.denominator.toLocaleString()} {fm.unit})
                             </div>
                           </td>
                         );
@@ -1165,9 +1202,22 @@ export default function App() {
               <br />
               {selectedFormula.formulaDesc}
             </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', fontSize: '0.85rem', marginBottom: '1rem' }}>
-              <span>เป้าหมาย: <strong>{selectedFormula.targetLabel}%</strong></span>
-              <span>ผลงาน: <strong>{selectedFormula.numerator.toLocaleString()} / {selectedFormula.denominator.toLocaleString()}</strong> ({selectedFormula.percent.toFixed(2)}%)</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', fontSize: '0.85rem', marginBottom: '1rem' }}>
+              <span>
+                เป้าหมาย:{' '}
+                <strong>
+                  {selectedFormula.targetLabel.includes(':') || selectedFormula.targetLabel.includes('%')
+                    ? selectedFormula.targetLabel
+                    : `${selectedFormula.targetLabel}%`}
+                </strong>
+              </span>
+              <span>
+                ผลงาน:{' '}
+                <strong>
+                  {selectedFormula.numerator.toLocaleString()} / {selectedFormula.denominator.toLocaleString()} {selectedFormula.unit}
+                </strong>{' '}
+                ({selectedFormula.percent.toFixed(2)}%)
+              </span>
             </div>
             <div style={{ textAlign: 'right' }}>
               <button className="btn btn-primary" onClick={() => setSelectedFormula(null)}>

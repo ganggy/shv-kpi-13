@@ -21,7 +21,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'CHILD',
     iconKey: 'child_dev',
-    formulaDesc: 'เด็กอายุ 0–5 ปี (Type 1,3) ที่ได้รับการตรวจคัดกรองพัฒนาการ (DSPM / WBC Nutrition / Z001,Z134) ÷ เด็กอายุ 0–5 ปีทั้งหมด × 100',
+    formulaDesc: 'เด็กอายุ 0–5 ปี (Type 1,3 มีชีวิต/ไม่จำหน่าย) ที่ได้รับการคัดกรองพัฒนาการ (pp_special 1B2% / WBC-EPI Nutrition / Z001,Z134) ÷ เด็กอายุ 0–5 ปีทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -33,7 +33,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '80',
     category: 'ELDERLY',
     iconKey: 'elderly',
-    formulaDesc: 'ผู้สูงอายุ 60 ปีขึ้นไป (Type 1,3) ที่ได้รับการคัดกรองสุขภาพผู้สูงอายุ (pp_special / Z000,Z138) ÷ ผู้สูงอายุทั้งหมด × 100',
+    formulaDesc: 'ผู้สูงอายุ 60 ปีขึ้นไป (Type 1,3 มีชีวิต/ไม่จำหน่าย) ที่ได้รับการคัดกรองผู้สูงอายุ (pp_special รหัสคัดกรองผู้สูงอายุ 1B12%/1B028%/1B70-73%/1K1%/1B114-115% หรือ Z138) ÷ ผู้สูงอายุทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -45,7 +45,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'MCH',
     iconKey: 'anc',
-    formulaDesc: 'หญิงตั้งครรภ์ที่ฝากครรภ์ครั้งแรก GA ≤ 12 สัปดาห์ (person_anc_service) ÷ หญิงตั้งครรภ์ที่ขึ้นทะเบียนทั้งหมดในปีงบ × 100',
+    formulaDesc: 'หญิงตั้งครรภ์ (Type 1,3) ที่ฝากครรภ์ครั้งแรก GA ≤ 12 สัปดาห์ (person_anc_service / person_anc.ga) ÷ หญิงตั้งครรภ์ที่ขึ้นทะเบียนทั้งหมดในปีงบ × 100',
     unit: 'คน',
   },
   {
@@ -57,7 +57,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'MCH',
     iconKey: 'postnatal',
-    formulaDesc: 'หญิงหลังคลอดที่ได้รับการเยี่ยม/ดูแลหลังคลอดครบ ≥ 3 ครั้ง (person_anc_preg_care) ÷ หญิงคลอดทั้งหมดในปีงบ × 100',
+    formulaDesc: 'หญิงหลังคลอด (Type 1,3) ที่ได้รับการเยี่ยม/ดูแลหลังคลอดครบ ≥ 3 ครั้ง (person_anc_preg_care / post_labor_service1-3) ÷ หญิงคลอดทั้งหมดในปีงบ × 100',
     unit: 'คน',
   },
   {
@@ -69,7 +69,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'CHILD',
     iconKey: 'vaccine_1',
-    formulaDesc: 'เด็กอายุครบ 1 ปีที่ได้รับวัคซีนพื้นฐานครบชุด (person_wbc_vaccine / person_epi_vaccine) ÷ เด็กเป้าหมายอายุ < 1 ปี × 100',
+    formulaDesc: 'เด็กกลุ่มอายุครบ 1 ปีในปีงบ (Type 1,3) ที่ได้รับวัคซีนพื้นฐานครบ ≥ 6 ชนิด (รวม WBC + EPI + รับจากที่อื่น) ÷ เด็กกลุ่มเป้าหมายอายุครบ 1 ปี × 100',
     unit: 'คน',
   },
   {
@@ -81,7 +81,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'CHILD',
     iconKey: 'vaccine_5',
-    formulaDesc: 'เด็กอายุครบ 5 ปีที่ได้รับวัคซีนพื้นฐานครบชุดตามเกณฑ์อายุ ÷ เด็กเป้าหมายอายุ < 5 ปี × 100',
+    formulaDesc: 'เด็กกลุ่มอายุครบ 5 ปีในปีงบ (Type 1,3) ที่ได้รับวัคซีน DTP5 (035) และ OPV5 (085) ครบ (รวม WBC + EPI + รับจากที่อื่น) ÷ เด็กกลุ่มเป้าหมายอายุครบ 5 ปี × 100',
     unit: 'คน',
   },
   {
@@ -93,7 +93,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '90',
     category: 'NCD',
     iconKey: 'dm_screen',
-    formulaDesc: 'ประชากรอายุ ≥ 35 ปี (Non-DM) ที่ได้รับการคัดกรองเบาหวาน (person_dmht_screen_summary / person_ncd_screen / Z131) ÷ ประชากรอายุ ≥ 35 ปี (Non-DM) × 100',
+    formulaDesc: 'ประชากรอายุ ≥ 35 ปี (Type 1,3 ไม่เป็นผู้ป่วยเบาหวานที่ยังรักษาอยู่) ที่ได้รับการคัดกรองเบาหวาน (person_dmht_screen_summary / person_ncd_screen / Z131) ÷ ประชากรเป้าหมายทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -105,7 +105,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '40',
     category: 'NCD',
     iconKey: 'dm_control',
-    formulaDesc: 'ผู้ป่วยเบาหวาน (Clinic 001) ที่มีผล HbA1c < 7% (หรือ FBS 70–130 mg/dL ล่าสุด) ÷ ผู้ป่วยเบาหวานที่มารับบริการทั้งหมด × 100',
+    formulaDesc: 'ผู้ป่วยเบาหวานที่ยังรักษาอยู่ (Clinic 001 Status 3, จับคู่ CID ตามเขตรับผิดชอบ Type 1,3 รวมผลแล็บ รพ.+รพ.สต.) ที่มี HbA1c < 7% หรือ FBS 70–130 mg/dL ล่าสุด ÷ ผู้ป่วยเบาหวานที่มีผลตรวจทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -117,7 +117,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '60',
     category: 'NCD',
     iconKey: 'ht_control',
-    formulaDesc: 'ผู้ป่วยความดันโลหิตสูง (Clinic 002) ที่มีความดันล่าสุด < 140/90 mmHg ÷ ผู้ป่วยความดันโลหิตสูงที่มารับบริการทั้งหมด × 100',
+    formulaDesc: 'ผู้ป่วยความดันโลหิตสูงที่ยังรักษาอยู่ (Clinic 002 Status 3, จับคู่ CID ตามเขตรับผิดชอบ Type 1,3 รวมผล รพ.+รพ.สต.) ที่มีความดันล่าสุด < 140/90 mmHg ÷ ผู้ป่วยความดันที่มีผลตรวจทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -129,7 +129,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '80',
     category: 'DENTAL',
     iconKey: 'dental_0_5',
-    formulaDesc: 'เด็กอายุ 0–5 ปีที่ตรวจช่องปากแล้วไม่พบฟันผุ (dental_care dcaries = 0) ÷ เด็กอายุ 0–5 ปีที่ได้รับการตรวจช่องปากทั้งหมด × 100',
+    formulaDesc: 'เด็กอายุ 0–5 ปี (Type 1,3 จับคู่ CID รวมผลตรวจฟัน รพ.+รพ.สต.) ที่ตรวจครั้งล่าสุดไม่พบฟันผุ (dcaries = 0 และ pcaries = 0) ÷ เด็กอายุ 0–5 ปีที่ได้รับการตรวจช่องปากทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -141,7 +141,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '80',
     category: 'DENTAL',
     iconKey: 'dental_6_12',
-    formulaDesc: 'เด็กอายุ 6–12 ปีที่ตรวจช่องปากแล้วไม่พบฟันแท้ผุ (dental_care pcaries = 0) ÷ เด็กอายุ 6–12 ปีที่ได้รับการตรวจช่องปากทั้งหมด × 100',
+    formulaDesc: 'เด็กอายุ 6–12 ปี (Type 1,3 จับคู่ CID รวมผลตรวจฟัน รพ.+รพ.สต.) ที่ตรวจครั้งล่าสุดไม่พบฟันแท้ผุ (pcaries = 0) ÷ เด็กอายุ 6–12 ปีที่ได้รับการตรวจช่องปากทั้งหมด × 100',
     unit: 'คน',
   },
   {
@@ -153,7 +153,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '50:50',
     category: 'SERVICE',
     iconKey: 'ratio',
-    formulaDesc: 'จำนวนครั้งผู้ป่วยนอก (OPD) ที่รับบริการใน รพ.สต. ÷ (OPD รพ.สต. + OPD รพ.แม่ข่าย) × 100 (เกณฑ์ 50:50 คือ ≥ 50%)',
+    formulaDesc: 'จำนวนครั้งผู้ป่วยนอก (OPD ไม่รวม IPD) ที่รับบริการใน รพ.สต. ÷ (OPD รพ.สต. + OPD รพ.แม่ข่ายของประชากรในเขต/hospsub ไม่รวม IPD และ Telemed รพ.สต.) × 100 (เกณฑ์ 50:50 คือ ≥ 50%)',
     unit: 'ครั้ง',
   },
   {
@@ -165,7 +165,7 @@ export const SHV_INDICATORS: ShvIndicatorDef[] = [
     targetLabel: '10',
     category: 'SERVICE',
     iconKey: 'telemed',
-    formulaDesc: 'จำนวนครั้งผู้ป่วยนอกที่รับบริการ Telemedicine (ovstist=17 / icode=3010908 TELMED ในฐาน รพ.แม่ข่าย 11101 แยกตาม hospsub) ÷ ผู้ป่วยนอก รพ.สต. ทั้งหมด × 100',
+    formulaDesc: 'จำนวนครั้งผู้ป่วยนอกที่รับบริการ Telemedicine (ovstist=17 / icode=3010908 / telemedicine_list แยกตาม hospsub) ÷ ผู้ป่วยนอก (OPD ไม่รวม IPD) ของหน่วยบริการนั้น (รพ.11101 ใช้ OPD เฉพาะ hospsub=11101) × 100',
     unit: 'ครั้ง',
   },
 ];
